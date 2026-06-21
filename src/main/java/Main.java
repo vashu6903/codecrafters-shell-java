@@ -213,26 +213,20 @@ public class Main {
 
                 if (command.equals("jobs")) {
                     List<BackgroundJob> toRemove = new ArrayList<>();
-                    int aliveCount = 0;
-                    for (BackgroundJob job : activeJobs) {
-                        if (job.process.isAlive()) {
-                            aliveCount++;
-                        }
-                    }
+                    int totalJobsCount = activeJobs.size();
 
-                    int currentAliveIndex = 0;
-                    for (BackgroundJob job : activeJobs) {
+                    for (int i = 0; i < totalJobsCount; i++) {
+                        BackgroundJob job = activeJobs.get(i);
                         String marker = " ";
+                        if (i == totalJobsCount - 1) {
+                            marker = "+";
+                        } else if (i == totalJobsCount - 2) {
+                            marker = "-";
+                        }
+
                         if (job.process.isAlive()) {
-                            currentAliveIndex++;
-                            if (currentAliveIndex == aliveCount) {
-                                marker = "+";
-                            } else if (currentAliveIndex == aliveCount - 1) {
-                                marker = "-";
-                            }
                             System.out.println("[" + job.id + "]" + marker + "  Running                 " + job.commandStr + " &");
                         } else {
-                            marker = "+"; // Handling single job marker behavior for completion context
                             System.out.println("[" + job.id + "]" + marker + "  Done                    " + job.commandStr);
                             toRemove.add(job);
                         }
