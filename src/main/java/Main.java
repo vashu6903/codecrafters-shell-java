@@ -34,6 +34,7 @@ public class Main {
 
                 String redirectOutFile = null;
                 String redirectErrFile = null;
+                boolean appendOut = false;
                 int redirectIndex = -1;
 
                 for (int i = 0; i < argsList.size(); i++) {
@@ -41,6 +42,14 @@ public class Main {
                     if (arg.equals(">") || arg.equals("1>")) {
                         if (i + 1 < argsList.size()) {
                             redirectOutFile = argsList.get(i + 1);
+                            appendOut = false;
+                            redirectIndex = i;
+                            break;
+                        }
+                    } else if (arg.equals(">>") || arg.equals("1>>")) {
+                        if (i + 1 < argsList.size()) {
+                            redirectOutFile = argsList.get(i + 1);
+                            appendOut = true;
                             redirectIndex = i;
                             break;
                         }
@@ -71,7 +80,7 @@ public class Main {
                     if (file.getParentFile() != null && !file.getParentFile().exists()) {
                         file.getParentFile().mkdirs();
                     }
-                    fileOut = new PrintStream(new FileOutputStream(file));
+                    fileOut = new PrintStream(new FileOutputStream(file, appendOut));
                     System.setOut(fileOut);
                 }
 
@@ -193,7 +202,11 @@ public class Main {
                         if (!file.isAbsolute()) {
                             file = new File(currentDirFile, redirectOutFile);
                         }
-                        pb.redirectOutput(file);
+                        if (appendOut) {
+                            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(file));
+                        } else {
+                            pb.redirectOutput(file);
+                        }
                     } else {
                         pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                     }
