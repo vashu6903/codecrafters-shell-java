@@ -18,6 +18,12 @@ public class Main {
                     break;
                 }
 
+                if (input.startsWith("echo ")) {
+                    String message = input.substring(5);
+                    System.out.println(message);
+                    continue;
+                }
+
                 System.out.println(input + ": command not found");
             } else {
                 break;
