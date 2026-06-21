@@ -2,6 +2,8 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
@@ -56,7 +58,37 @@ public class Main {
                     continue;
                 }
 
-                System.out.println(input + ": command not found");
+                String[] commands = input.split("\\s+");
+                String command = commands[0];
+
+                String pathEnv = System.getenv("PATH");
+                String executablePath = null;
+
+                if (pathEnv != null) {
+                    String[] directories = pathEnv.split(File.pathSeparator);
+                    for (String dir : directories) {
+                        Path fullPath = Paths.get(dir, command);
+                        if (Files.exists(fullPath) && Files.isExecutable(fullPath)) {
+                            executablePath = fullPath.toString();
+                            break;
+                        }
+                    }
+                }
+
+                if (executablePath != null) {
+                    List<String> commandList = new ArrayList<>();
+                    commandList.add(executablePath);
+                    for (int i = 1; i < commands.length; i++) {
+                        commandList.add(commands[i]);
+                    }
+
+                    ProcessBuilder pb = new ProcessBuilder(commandList);
+                    pb.inheritIO();
+                    Process process = pb.start();
+                    process.waitFor();
+                } else {
+                    System.out.println(input + ": command not found");
+                }
             } else {
                 break;
             }
