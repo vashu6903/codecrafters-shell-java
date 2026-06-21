@@ -143,11 +143,18 @@ public class Main {
         boolean inSingleQuotes = false;
         boolean inDoubleQuotes = false;
         boolean hasContent = false;
+        boolean isEscaped = false;
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            if (c == '\'' && !inDoubleQuotes) {
+            if (isEscaped) {
+                currentToken.append(c);
+                isEscaped = false;
+                hasContent = true;
+            } else if (c == '\\' && !inSingleQuotes && !inDoubleQuotes) {
+                isEscaped = true;
+            } else if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
                 hasContent = true;
             } else if (c == '"' && !inSingleQuotes) {
