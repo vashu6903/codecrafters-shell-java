@@ -33,7 +33,7 @@ public class Main {
                 if (input.startsWith("type ")) {
                     String arg = input.substring(5).trim();
                     
-                    if (arg.equals("echo") || arg.equals("exit") || arg.equals("type")) {
+                    if (arg.equals("echo") || arg.equals("exit") || arg.equals("type") || arg.equals("pwd")) {
                         System.out.println(arg + " is a shell builtin");
                     } else {
                         String pathEnv = System.getenv("PATH");
@@ -55,6 +55,12 @@ public class Main {
                             System.out.println(arg + ": not found");
                         }
                     }
+                    continue;
+                }
+
+                if (input.equals("pwd")) {
+                    String currentDir = System.getProperty("user.dir");
+                    System.out.println(currentDir);
                     continue;
                 }
 
