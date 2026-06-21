@@ -25,14 +25,31 @@ public class Main {
                     break;
                 }
 
-                if (input.startsWith("echo ")) {
-                    String message = input.substring(5);
-                    System.out.println(message);
+                List<String> argsList = parseArguments(input);
+                if (argsList.isEmpty()) {
                     continue;
                 }
 
-                if (input.startsWith("type ")) {
-                    String arg = input.substring(5).trim();
+                String command = argsList.get(0);
+
+                if (command.equals("echo")) {
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 1; i < argsList.size(); i++) {
+                        sb.append(argsList.get(i));
+                        if (i < argsList.size() - 1) {
+                            sb.append(" ");
+                        }
+                    }
+                    System.out.println(sb.toString());
+                    continue;
+                }
+
+                if (command.equals("type")) {
+                    if (argsList.size() < 2) {
+                        System.out.println("type: missing operand");
+                        continue;
+                    }
+                    String arg = argsList.get(1);
                     
                     if (arg.equals("echo") || arg.equals("exit") || arg.equals("type") || arg.equals("pwd") || arg.equals("cd")) {
                         System.out.println(arg + " is a shell builtin");
@@ -59,13 +76,13 @@ public class Main {
                     continue;
                 }
 
-                if (input.equals("pwd")) {
+                if (command.equals("pwd")) {
                     System.out.println(currentDirFile.getAbsolutePath());
                     continue;
                 }
 
-                if (input.startsWith("cd ")) {
-                    String targetPath = input.substring(3).trim();
+                if (command.equals("cd")) {
+                    String targetPath = argsList.size() > 1 ? argsList.get(1) : "~";
                     File targetDir;
 
                     if (targetPath.equals("~")) {
@@ -89,9 +106,6 @@ public class Main {
                     continue;
                 }
 
-                String[] commands = input.split("\\s+");
-                String command = commands[0];
-
                 String pathEnv = System.getenv("PATH");
                 boolean foundExecutable = false;
 
@@ -107,19 +121,13 @@ public class Main {
                 }
 
                 if (foundExecutable) {
-                    List<String> commandList = new ArrayList<>();
-                    commandList.add(command);
-                    for (int i = 1; i < commands.length; i++) {
-                        commandList.add(commands[i]);
-                    }
-
-                    ProcessBuilder pb = new ProcessBuilder(commandList);
+                    ProcessBuilder pb = new ProcessBuilder(argsList);
                     pb.directory(currentDirFile);
                     pb.inheritIO();
                     Process process = pb.start();
                     process.waitFor();
                 } else {
-                    System.out.println(input + ": command not found");
+                    System.out.println(command + ": command not found");
                 }
             } else {
                 break;
@@ -127,5 +135,35 @@ public class Main {
         }
 
         sc.close();
+    }
+
+    private static List<String> parseArguments(String input) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder currentToken = new StringBuilder();
+        boolean inSingleQuotes = false;
+        boolean hasContent = false;
+
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+
+            if (c == '\'') {
+                inSingleQuotes = !inSingleQuotes;
+                hasContent = true;
+            } else if (Character.isWhitespace(c) && !inSingleQuotes) {
+                if (currentToken.length() > 0 || hasContent) {
+                    tokens.add(currentToken.toString());
+                    currentToken.setLength(0);
+                    hasContent = false;
+                }
+            } else {
+                currentToken.append(c);
+            }
+        }
+
+        if (currentToken.length() > 0 || hasContent) {
+            tokens.add(currentToken.toString());
+        }
+
+        return tokens;
     }
 }
