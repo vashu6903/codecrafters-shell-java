@@ -63,13 +63,26 @@ public class Main {
                     continue;
                 }
 
-                int pipeIndex = argsList.indexOf("|");
-                if (pipeIndex != -1) {
-                    List<String> cmd1Args = new ArrayList<>(argsList.subList(0, pipeIndex));
-                    List<String> cmd2Args = new ArrayList<>(argsList.subList(pipeIndex + 1, argsList.size()));
+                if (argsList.contains("|")) {
+                    List<List<String>> pipelineStages = new ArrayList<>();
+                    List<String> currentStage = new ArrayList<>();
                     
-                    if (!cmd1Args.isEmpty() && !cmd2Args.isEmpty()) {
-                        executePipelineWithBuiltins(cmd1Args, cmd2Args, currentDirFile);
+                    for (String arg : argsList) {
+                        if (arg.equals("|")) {
+                            if (!currentStage.isEmpty()) {
+                                pipelineStages.add(currentStage);
+                                currentStage = new ArrayList<>();
+                            }
+                        } else {
+                            currentStage.add(arg);
+                        }
+                    }
+                    if (!currentStage.isEmpty()) {
+                        pipelineStages.add(currentStage);
+                    }
+
+                    if (pipelineStages.size() >= 2) {
+                        executeMultiStagePipeline(pipelineStages, currentDirFile);
                     }
                     continue;
                 }
@@ -380,82 +393,111 @@ public class Main {
         }
     }
 
-    private static void executePipelineWithBuiltins(List<String> cmd1Args, List<String> cmd2Args, File currentDir) throws Exception {
-        PipedOutputStream pipedOut = new PipedOutputStream();
-        PipedInputStream pipedIn = new PipedInputStream(pipedOut);
-        
+    private static void executeMultiStagePipeline(List<List<String>> stages, File currentDir) throws Exception {
+        int numStages = stages.size();
+        int numPipes = numStages - 1;
+
+        PipedOutputStream[] pipedOutputs = new PipedOutputStream[numPipes];
+        PipedInputStream[] pipedInputs = new PipedInputStream[numPipes];
+
+        for (int i = 0; i < numPipes; i++) {
+            pipedOutputs[i] = new PipedOutputStream();
+            pipedInputs[i] = new PipedInputStream(pipedOutputs[i]);
+        }
+
         PrintStream originalOut = System.out;
         InputStream originalIn = System.in;
+        List<Thread> pipelineThreads = new ArrayList<>();
+        List<Process> externalProcesses = new ArrayList<>();
 
-        Thread t1 = new Thread(() -> {
-            try {
-                if (isBuiltin(cmd1Args.get(0))) {
-                    PrintStream ps = new PrintStream(pipedOut);
-                    System.setOut(ps);
-                    executeBuiltin(cmd1Args, currentDir);
-                    ps.flush();
-                } else {
-                    ProcessBuilder pb1 = new ProcessBuilder(cmd1Args);
-                    pb1.directory(currentDir);
-                    pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
-                    pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
-                    Process p1 = pb1.start();
-                    
-                    try (InputStream in = p1.getInputStream()) {
-                        byte[] buffer = new byte[1024];
-                        int read;
-                        while ((read = in.read(buffer)) != -1) {
-                            pipedOut.write(buffer, 0, read);
-                            pipedOut.flush();
-                        }
-                    }
-                    p1.waitFor();
-                }
-            } catch (Exception e) {
-            } finally {
+        for (int i = 0; i < numStages; i++) {
+            final int stageIdx = i;
+            List<String> stageArgs = stages.get(stageIdx);
+
+            Thread stageThread = new Thread(() -> {
                 try {
-                    pipedOut.close();
-                } catch (IOException e) {
-                }
-            }
-        });
+                    InputStream stageInput = (stageIdx == 0) ? originalIn : pipedInputs[stageIdx - 1];
+                    OutputStream stageOutput = (stageIdx == numStages - 1) ? originalOut : pipedOutputs[stageIdx];
 
-        Thread t2 = new Thread(() -> {
-            try {
-                if (isBuiltin(cmd2Args.get(0))) {
-                    System.setIn(pipedIn);
-                    executeBuiltin(cmd2Args, currentDir);
-                } else {
-                    ProcessBuilder pb2 = new ProcessBuilder(cmd2Args);
-                    pb2.directory(currentDir);
-                    pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-                    pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
-                    Process p2 = pb2.start();
-                    
-                    try (OutputStream out = p2.getOutputStream()) {
-                        byte[] buffer = new byte[1024];
-                        int read;
-                        while ((read = pipedIn.read(buffer)) != -1) {
-                            out.write(buffer, 0, read);
-                            out.flush();
+                    if (isBuiltin(stageArgs.get(0))) {
+                        if (stageIdx == numStages - 1) {
+                            System.setIn(stageInput);
+                            executeBuiltin(stageArgs, currentDir);
+                        } else {
+                            PrintStream ps = new PrintStream(stageOutput);
+                            System.setOut(ps);
+                            executeBuiltin(stageArgs, currentDir);
+                            ps.flush();
                         }
+                    } else {
+                        ProcessBuilder pb = new ProcessBuilder(stageArgs);
+                        pb.directory(currentDir);
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+                        if (stageIdx == 0) {
+                            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                        }
+                        if (stageIdx == numStages - 1) {
+                            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                        }
+
+                        Process process = pb.start();
+                        synchronized (externalProcesses) {
+                            externalProcesses.add(process);
+                        }
+
+                        Thread inputPump = null;
+                        if (stageIdx > 0) {
+                            inputPump = new Thread(() -> {
+                                try (OutputStream procOut = process.getOutputStream()) {
+                                    byte[] buffer = new byte[1024];
+                                    int read;
+                                    while ((read = stageInput.read(buffer)) != -1) {
+                                        procOut.write(buffer, 0, read);
+                                        procOut.flush();
+                                    }
+                                } catch (IOException e) {}
+                            });
+                            inputPump.start();
+                        }
+
+                        Thread outputPump = null;
+                        if (stageIdx < numStages - 1) {
+                            outputPump = new Thread(() -> {
+                                try (InputStream procIn = process.getInputStream()) {
+                                    byte[] buffer = new byte[1024];
+                                    int read;
+                                    while ((read = procIn.read(buffer)) != -1) {
+                                        stageOutput.write(buffer, 0, read);
+                                        stageOutput.flush();
+                                    }
+                                } catch (IOException e) {}
+                            });
+                            outputPump.start();
+                        }
+
+                        process.waitFor();
+                        if (inputPump != null) inputPump.join();
+                        if (outputPump != null) outputPump.join();
                     }
-                    p2.waitFor();
+                } catch (Exception e) {
+                } finally {
+                    try {
+                        if (stageIdx > 0) pipedInputs[stageIdx - 1].close();
+                    } catch (IOException e) {}
+                    try {
+                        if (stageIdx < numStages - 1) pipedOutputs[stageIdx].close();
+                    } catch (IOException e) {}
                 }
-            } catch (Exception e) {
-            } finally {
-                try {
-                    pipedIn.close();
-                } catch (IOException e) {
-                }
-            }
-        });
+            });
 
-        t1.start();
-        t2.start();
+            pipelineThreads.add(stageThread);
+            stageThread.start();
+        }
 
-        t1.join();
-        t2.join();
+        for (Thread thread : pipelineThreads) {
+            thread.join();
+        }
 
         System.setOut(originalOut);
         System.setIn(originalIn);
