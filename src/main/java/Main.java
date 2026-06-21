@@ -1,4 +1,6 @@
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -30,6 +32,38 @@ public class Main {
                     continue;
                 }
 
+                String redirectFile = null;
+                int redirectIndex = -1;
+                for (int i = 0; i < argsList.size(); i++) {
+                    String arg = argsList.get(i);
+                    if (arg.equals(">") || arg.equals("1>")) {
+                        if (i + 1 < argsList.size()) {
+                            redirectFile = argsList.get(i + 1);
+                            redirectIndex = i;
+                            break;
+                        }
+                    }
+                }
+
+                if (redirectIndex != -1) {
+                    argsList.remove(redirectIndex + 1);
+                    argsList.remove(redirectIndex);
+                }
+
+                PrintStream originalOut = System.out;
+                PrintStream fileOut = null;
+                if (redirectFile != null) {
+                    File file = new File(redirectFile);
+                    if (!file.isAbsolute()) {
+                        file = new File(currentDirFile, redirectFile);
+                    }
+                    if (file.getParentFile() != null && !file.getParentFile().exists()) {
+                        file.getParentFile().mkdirs();
+                    }
+                    fileOut = new PrintStream(new FileOutputStream(file));
+                    System.setOut(fileOut);
+                }
+
                 String command = argsList.get(0);
 
                 if (command.equals("echo")) {
@@ -41,12 +75,20 @@ public class Main {
                         }
                     }
                     System.out.println(sb.toString());
+                    if (fileOut != null) {
+                        System.setOut(originalOut);
+                        fileOut.close();
+                    }
                     continue;
                 }
 
                 if (command.equals("type")) {
                     if (argsList.size() < 2) {
                         System.out.println("type: missing operand");
+                        if (fileOut != null) {
+                            System.setOut(originalOut);
+                            fileOut.close();
+                        }
                         continue;
                     }
                     String arg = argsList.get(1);
@@ -73,12 +115,25 @@ public class Main {
                             System.out.println(arg + ": not found");
                         }
                     }
+                    if (fileOut != null) {
+                        System.setOut(originalOut);
+                        fileOut.close();
+                    }
                     continue;
                 }
 
                 if (command.equals("pwd")) {
                     System.out.println(currentDirFile.getAbsolutePath());
+                    if (fileOut != null) {
+                        System.setOut(originalOut);
+                        fileOut.close();
+                    }
                     continue;
+                }
+
+                if (fileOut != null) {
+                    System.setOut(originalOut);
+                    fileOut.close();
                 }
 
                 if (command.equals("cd")) {
@@ -123,7 +178,16 @@ public class Main {
                 if (foundExecutable) {
                     ProcessBuilder pb = new ProcessBuilder(argsList);
                     pb.directory(currentDirFile);
-                    pb.inheritIO();
+                    if (redirectFile != null) {
+                        File file = new File(redirectFile);
+                        if (!file.isAbsolute()) {
+                            file = new File(currentDirFile, redirectFile);
+                        }
+                        pb.redirectOutput(file);
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    } else {
+                        pb.inheritIO();
+                    }
                     Process process = pb.start();
                     process.waitFor();
                 } else {
