@@ -22,7 +22,6 @@ public class Main {
     }
 
     private static List<BackgroundJob> activeJobs = new ArrayList<>();
-    private static int nextJobId = 1;
 
     public static void main(String[] args) throws Exception {
         Scanner sc = new Scanner(System.in);
@@ -214,26 +213,43 @@ public class Main {
                 }
 
                 if (command.equals("jobs")) {
-                    List<BackgroundJob> toRemove = new ArrayList<>();
-                    int totalJobsCount = activeJobs.size();
-
-                    for (int i = 0; i < totalJobsCount; i++) {
-                        BackgroundJob job = activeJobs.get(i);
-                        String marker = " ";
-                        if (i == totalJobsCount - 1) {
-                            marker = "+";
-                        } else if (i == totalJobsCount - 2) {
-                            marker = "-";
-                        }
-
+                    int aliveCount = 0;
+                    for (BackgroundJob job : activeJobs) {
                         if (job.process.isAlive()) {
+                            aliveCount++;
+                        }
+                    }
+                    int currentAliveIndex = 0;
+                    for (int i = 0; i < activeJobs.size(); i++) {
+                        BackgroundJob job = activeJobs.get(i);
+                        if (job.process.isAlive()) {
+                            currentAliveIndex++;
+                            String marker = " ";
+                            if (currentAliveIndex == aliveCount) {
+                                marker = "+";
+                            } else if (currentAliveIndex == aliveCount - 1) {
+                                marker = "-";
+                            }
                             System.out.println("[" + job.id + "]" + marker + "  Running                 " + job.commandStr + " &");
                         } else {
+                            String marker = " ";
+                            if (i == activeJobs.size() - 1) {
+                                marker = "+";
+                            } else if (i == activeJobs.size() - 2) {
+                                marker = "-";
+                            }
                             System.out.println("[" + job.id + "]" + marker + "  Done                    " + job.commandStr);
+                        }
+                    }
+                    
+                    List<BackgroundJob> toRemove = new ArrayList<>();
+                    for (BackgroundJob job : activeJobs) {
+                        if (!job.process.isAlive()) {
                             toRemove.add(job);
                         }
                     }
                     activeJobs.removeAll(toRemove);
+                    
                     resetStreams(originalOut, originalErr, fileOut, fileErr);
                     continue;
                 }
@@ -288,7 +304,17 @@ public class Main {
 
                     Process process = pb.start();
                     if (runInBackground) {
-                        int jobId = nextJobId++;
+                        int jobId = 1;
+                        if (!activeJobs.isEmpty()) {
+                            int maxId = 0;
+                            for (BackgroundJob job : activeJobs) {
+                                if (job.id > maxId) {
+                                    maxId = job.id;
+                                }
+                            }
+                            jobId = maxId + 1;
+                        }
+                        
                         System.out.println("[" + jobId + "] " + process.pid());
                         
                         StringBuilder fullCmdString = new StringBuilder();
