@@ -29,6 +29,8 @@ public class Main {
         File currentDirFile = new File(System.getProperty("user.dir"));
 
         while (true) {
+            reapCompletedJobs();
+            
             System.out.print("$ ");
 
             if (sc.hasNextLine()) {
@@ -212,26 +214,27 @@ public class Main {
                 }
 
                 if (command.equals("jobs")) {
-                    List<BackgroundJob> toRemove = new ArrayList<>();
-                    int totalJobsCount = activeJobs.size();
-
-                    for (int i = 0; i < totalJobsCount; i++) {
-                        BackgroundJob job = activeJobs.get(i);
-                        String marker = " ";
-                        if (i == totalJobsCount - 1) {
-                            marker = "+";
-                        } else if (i == totalJobsCount - 2) {
-                            marker = "-";
-                        }
-
+                    reapCompletedJobs();
+                    int aliveCount = 0;
+                    for (BackgroundJob job : activeJobs) {
                         if (job.process.isAlive()) {
-                            System.out.println("[" + job.id + "]" + marker + "  Running                 " + job.commandStr + " &");
-                        } else {
-                            System.out.println("[" + job.id + "]" + marker + "  Done                    " + job.commandStr);
-                            toRemove.add(job);
+                            aliveCount++;
                         }
                     }
-                    activeJobs.removeAll(toRemove);
+                    int currentAliveIndex = 0;
+                    for (int i = 0; i < activeJobs.size(); i++) {
+                        BackgroundJob job = activeJobs.get(i);
+                        if (job.process.isAlive()) {
+                            currentAliveIndex++;
+                            String marker = " ";
+                            if (currentAliveIndex == aliveCount) {
+                                marker = "+";
+                            } else if (currentAliveIndex == aliveCount - 1) {
+                                marker = "-";
+                            }
+                            System.out.println("[" + job.id + "]" + marker + "  Running                 " + job.commandStr + " &");
+                        }
+                    }
                     resetStreams(originalOut, originalErr, fileOut, fileErr);
                     continue;
                 }
@@ -322,6 +325,26 @@ public class Main {
         }
 
         sc.close();
+    }
+
+    private static void reapCompletedJobs() {
+        List<BackgroundJob> toRemove = new ArrayList<>();
+        int totalJobsCount = activeJobs.size();
+
+        for (int i = 0; i < totalJobsCount; i++) {
+            BackgroundJob job = activeJobs.get(i);
+            if (!job.process.isAlive()) {
+                String marker = " ";
+                if (i == totalJobsCount - 1) {
+                    marker = "+";
+                } else if (i == totalJobsCount - 2) {
+                    marker = "-";
+                }
+                System.out.println("[" + job.id + "]" + marker + "  Done                    " + job.commandStr);
+                toRemove.add(job);
+            }
+        }
+        activeJobs.removeAll(toRemove);
     }
 
     private static void resetStreams(PrintStream originalOut, PrintStream originalErr, PrintStream fileOut, PrintStream fileErr) {
