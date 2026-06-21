@@ -212,9 +212,24 @@ public class Main {
                 }
 
                 if (command.equals("jobs")) {
+                    int aliveCount = 0;
                     for (BackgroundJob job : activeJobs) {
                         if (job.process.isAlive()) {
-                            System.out.println("[" + job.id + "]+  Running                 " + job.commandStr + " &");
+                            aliveCount++;
+                        }
+                    }
+
+                    int currentAliveIndex = 0;
+                    for (BackgroundJob job : activeJobs) {
+                        if (job.process.isAlive()) {
+                            currentAliveIndex++;
+                            String marker = " ";
+                            if (currentAliveIndex == aliveCount) {
+                                marker = "+";
+                            } else if (currentAliveIndex == aliveCount - 1) {
+                                marker = "-";
+                            }
+                            System.out.println("[" + job.id + "]" + marker + "  Running                 " + job.commandStr + " &");
                         }
                     }
                     resetStreams(originalOut, originalErr, fileOut, fileErr);
