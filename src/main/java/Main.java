@@ -1,6 +1,12 @@
-import java.io.*;
-import java.nio.file.*;
-import java.util.*;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) throws Exception {
@@ -22,6 +28,16 @@ public class Main {
                 }
 
                 List<String> argsList = parseArguments(input);
+                if (argsList.isEmpty()) {
+                    continue;
+                }
+
+                boolean runInBackground = false;
+                if (argsList.get(argsList.size() - 1).equals("&")) {
+                    runInBackground = true;
+                    argsList.remove(argsList.size() - 1);
+                }
+
                 if (argsList.isEmpty()) {
                     continue;
                 }
@@ -234,7 +250,11 @@ public class Main {
                     }
 
                     Process process = pb.start();
-                    process.waitFor();
+                    if (runInBackground) {
+                        System.out.println("[1] " + process.pid());
+                    } else {
+                        process.waitFor();
+                    }
                 } else {
                     if (redirectErrFile != null) {
                         File file = new File(redirectErrFile);
