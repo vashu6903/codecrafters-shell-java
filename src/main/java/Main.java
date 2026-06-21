@@ -9,6 +9,7 @@ import java.util.Scanner;
 public class Main {
     public static void main(String[] args) throws Exception {
         Scanner sc = new Scanner(System.in);
+        File currentDirFile = new File(System.getProperty("user.dir"));
 
         while (true) {
             System.out.print("$ ");
@@ -33,7 +34,7 @@ public class Main {
                 if (input.startsWith("type ")) {
                     String arg = input.substring(5).trim();
                     
-                    if (arg.equals("echo") || arg.equals("exit") || arg.equals("type") || arg.equals("pwd")) {
+                    if (arg.equals("echo") || arg.equals("exit") || arg.equals("type") || arg.equals("pwd") || arg.equals("cd")) {
                         System.out.println(arg + " is a shell builtin");
                     } else {
                         String pathEnv = System.getenv("PATH");
@@ -59,8 +60,18 @@ public class Main {
                 }
 
                 if (input.equals("pwd")) {
-                    String currentDir = System.getProperty("user.dir");
-                    System.out.println(currentDir);
+                    System.out.println(currentDirFile.getAbsolutePath());
+                    continue;
+                }
+
+                if (input.startsWith("cd ")) {
+                    String targetPath = input.substring(3).trim();
+                    File targetDir = new File(targetPath);
+                    if (targetDir.isAbsolute() && targetDir.exists() && targetDir.isDirectory()) {
+                        currentDirFile = targetDir.getCanonicalFile();
+                    } else {
+                        System.out.println("cd: " + targetPath + ": No such file or directory");
+                    }
                     continue;
                 }
 
@@ -89,6 +100,7 @@ public class Main {
                     }
 
                     ProcessBuilder pb = new ProcessBuilder(commandList);
+                    pb.directory(currentDirFile);
                     pb.inheritIO();
                     Process process = pb.start();
                     process.waitFor();
