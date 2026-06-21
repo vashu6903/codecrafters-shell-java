@@ -68,7 +68,14 @@ public class Main {
                     String targetPath = input.substring(3).trim();
                     File targetDir;
 
-                    if (Paths.get(targetPath).isAbsolute()) {
+                    if (targetPath.equals("~")) {
+                        String homeEnv = System.getenv("HOME");
+                        if (homeEnv != null) {
+                            targetDir = new File(homeEnv);
+                        } else {
+                            targetDir = currentDirFile;
+                        }
+                    } else if (Paths.get(targetPath).isAbsolute()) {
                         targetDir = new File(targetPath);
                     } else {
                         targetDir = new File(currentDirFile, targetPath);
