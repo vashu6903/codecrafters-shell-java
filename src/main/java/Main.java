@@ -1,12 +1,6 @@
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.PrintStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Scanner;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
 
 public class Main {
     public static void main(String[] args) throws Exception {
@@ -35,6 +29,7 @@ public class Main {
                 String redirectOutFile = null;
                 String redirectErrFile = null;
                 boolean appendOut = false;
+                boolean appendErr = false;
                 int redirectIndex = -1;
 
                 for (int i = 0; i < argsList.size(); i++) {
@@ -56,6 +51,14 @@ public class Main {
                     } else if (arg.equals("2>")) {
                         if (i + 1 < argsList.size()) {
                             redirectErrFile = argsList.get(i + 1);
+                            appendErr = false;
+                            redirectIndex = i;
+                            break;
+                        }
+                    } else if (arg.equals("2>>")) {
+                        if (i + 1 < argsList.size()) {
+                            redirectErrFile = argsList.get(i + 1);
+                            appendErr = true;
                             redirectIndex = i;
                             break;
                         }
@@ -92,7 +95,7 @@ public class Main {
                     if (file.getParentFile() != null && !file.getParentFile().exists()) {
                         file.getParentFile().mkdirs();
                     }
-                    fileErr = new PrintStream(new FileOutputStream(file));
+                    fileErr = new PrintStream(new FileOutputStream(file, appendErr));
                     System.setErr(fileErr);
                 }
 
@@ -216,7 +219,11 @@ public class Main {
                         if (!file.isAbsolute()) {
                             file = new File(currentDirFile, redirectErrFile);
                         }
-                        pb.redirectError(file);
+                        if (appendErr) {
+                            pb.redirectError(ProcessBuilder.Redirect.appendTo(file));
+                        } else {
+                            pb.redirectError(file);
+                        }
                     } else {
                         pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                     }
@@ -232,7 +239,7 @@ public class Main {
                         if (file.getParentFile() != null && !file.getParentFile().exists()) {
                             file.getParentFile().mkdirs();
                         }
-                        try (PrintStream ps = new PrintStream(new FileOutputStream(file))) {
+                        try (PrintStream ps = new PrintStream(new FileOutputStream(file, appendErr))) {
                             ps.println(command + ": command not found");
                         }
                     } else {
