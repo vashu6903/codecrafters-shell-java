@@ -32,13 +32,21 @@ public class Main {
                     continue;
                 }
 
-                String redirectFile = null;
+                String redirectOutFile = null;
+                String redirectErrFile = null;
                 int redirectIndex = -1;
+
                 for (int i = 0; i < argsList.size(); i++) {
                     String arg = argsList.get(i);
                     if (arg.equals(">") || arg.equals("1>")) {
                         if (i + 1 < argsList.size()) {
-                            redirectFile = argsList.get(i + 1);
+                            redirectOutFile = argsList.get(i + 1);
+                            redirectIndex = i;
+                            break;
+                        }
+                    } else if (arg.equals("2>")) {
+                        if (i + 1 < argsList.size()) {
+                            redirectErrFile = argsList.get(i + 1);
                             redirectIndex = i;
                             break;
                         }
@@ -51,17 +59,32 @@ public class Main {
                 }
 
                 PrintStream originalOut = System.out;
+                PrintStream originalErr = System.err;
                 PrintStream fileOut = null;
-                if (redirectFile != null) {
-                    File file = new File(redirectFile);
+                PrintStream fileErr = null;
+
+                if (redirectOutFile != null) {
+                    File file = new File(redirectOutFile);
                     if (!file.isAbsolute()) {
-                        file = new File(currentDirFile, redirectFile);
+                        file = new File(currentDirFile, redirectOutFile);
                     }
                     if (file.getParentFile() != null && !file.getParentFile().exists()) {
                         file.getParentFile().mkdirs();
                     }
                     fileOut = new PrintStream(new FileOutputStream(file));
                     System.setOut(fileOut);
+                }
+
+                if (redirectErrFile != null) {
+                    File file = new File(redirectErrFile);
+                    if (!file.isAbsolute()) {
+                        file = new File(currentDirFile, redirectErrFile);
+                    }
+                    if (file.getParentFile() != null && !file.getParentFile().exists()) {
+                        file.getParentFile().mkdirs();
+                    }
+                    fileErr = new PrintStream(new FileOutputStream(file));
+                    System.setErr(fileErr);
                 }
 
                 String command = argsList.get(0);
@@ -75,20 +98,14 @@ public class Main {
                         }
                     }
                     System.out.println(sb.toString());
-                    if (fileOut != null) {
-                        System.setOut(originalOut);
-                        fileOut.close();
-                    }
+                    resetStreams(originalOut, originalErr, fileOut, fileErr);
                     continue;
                 }
 
                 if (command.equals("type")) {
                     if (argsList.size() < 2) {
-                        System.out.println("type: missing operand");
-                        if (fileOut != null) {
-                            System.setOut(originalOut);
-                            fileOut.close();
-                        }
+                        System.err.println("type: missing operand");
+                        resetStreams(originalOut, originalErr, fileOut, fileErr);
                         continue;
                     }
                     String arg = argsList.get(1);
@@ -112,28 +129,17 @@ public class Main {
                         }
 
                         if (!found) {
-                            System.out.println(arg + ": not found");
+                            System.err.println(arg + ": not found");
                         }
                     }
-                    if (fileOut != null) {
-                        System.setOut(originalOut);
-                        fileOut.close();
-                    }
+                    resetStreams(originalOut, originalErr, fileOut, fileErr);
                     continue;
                 }
 
                 if (command.equals("pwd")) {
                     System.out.println(currentDirFile.getAbsolutePath());
-                    if (fileOut != null) {
-                        System.setOut(originalOut);
-                        fileOut.close();
-                    }
+                    resetStreams(originalOut, originalErr, fileOut, fileErr);
                     continue;
-                }
-
-                if (fileOut != null) {
-                    System.setOut(originalOut);
-                    fileOut.close();
                 }
 
                 if (command.equals("cd")) {
@@ -156,10 +162,13 @@ public class Main {
                     if (targetDir.exists() && targetDir.isDirectory()) {
                         currentDirFile = targetDir.getCanonicalFile();
                     } else {
-                        System.out.println("cd: " + targetPath + ": No such file or directory");
+                        System.err.println("cd: " + targetPath + ": No such file or directory");
                     }
+                    resetStreams(originalOut, originalErr, fileOut, fileErr);
                     continue;
                 }
+
+                resetStreams(originalOut, originalErr, fileOut, fileErr);
 
                 String pathEnv = System.getenv("PATH");
                 boolean foundExecutable = false;
@@ -178,20 +187,44 @@ public class Main {
                 if (foundExecutable) {
                     ProcessBuilder pb = new ProcessBuilder(argsList);
                     pb.directory(currentDirFile);
-                    if (redirectFile != null) {
-                        File file = new File(redirectFile);
+                    
+                    if (redirectOutFile != null) {
+                        File file = new File(redirectOutFile);
                         if (!file.isAbsolute()) {
-                            file = new File(currentDirFile, redirectFile);
+                            file = new File(currentDirFile, redirectOutFile);
                         }
                         pb.redirectOutput(file);
-                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                     } else {
-                        pb.inheritIO();
+                        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                     }
+
+                    if (redirectErrFile != null) {
+                        File file = new File(redirectErrFile);
+                        if (!file.isAbsolute()) {
+                            file = new File(currentDirFile, redirectErrFile);
+                        }
+                        pb.redirectError(file);
+                    } else {
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    }
+
                     Process process = pb.start();
                     process.waitFor();
                 } else {
-                    System.out.println(command + ": command not found");
+                    if (redirectErrFile != null) {
+                        File file = new File(redirectErrFile);
+                        if (!file.isAbsolute()) {
+                            file = new File(currentDirFile, redirectErrFile);
+                        }
+                        if (file.getParentFile() != null && !file.getParentFile().exists()) {
+                            file.getParentFile().mkdirs();
+                        }
+                        try (PrintStream ps = new PrintStream(new FileOutputStream(file))) {
+                            ps.println(command + ": command not found");
+                        }
+                    } else {
+                        System.err.println(command + ": command not found");
+                    }
                 }
             } else {
                 break;
@@ -199,6 +232,17 @@ public class Main {
         }
 
         sc.close();
+    }
+
+    private static void resetStreams(PrintStream originalOut, PrintStream originalErr, PrintStream fileOut, PrintStream fileErr) {
+        System.setOut(originalOut);
+        System.setErr(originalErr);
+        if (fileOut != null) {
+            fileOut.close();
+        }
+        if (fileErr != null) {
+            fileErr.close();
+        }
     }
 
     private static List<String> parseArguments(String input) {
