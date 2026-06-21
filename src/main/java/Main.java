@@ -1,5 +1,8 @@
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -55,6 +58,17 @@ public class Main {
                 }
 
                 if (argsList.isEmpty()) {
+                    continue;
+                }
+
+                int pipeIndex = argsList.indexOf("|");
+                if (pipeIndex != -1) {
+                    List<String> cmd1Args = new ArrayList<>(argsList.subList(0, pipeIndex));
+                    List<String> cmd2Args = new ArrayList<>(argsList.subList(pipeIndex + 1, argsList.size()));
+                    
+                    if (!cmd1Args.isEmpty() && !cmd2Args.isEmpty()) {
+                        executePipeline(cmd1Args, cmd2Args, currentDirFile);
+                    }
                     continue;
                 }
 
@@ -338,6 +352,42 @@ public class Main {
         }
 
         sc.close();
+    }
+
+    private static void executePipeline(List<String> cmd1Args, List<String> cmd2Args, File currentDir) throws Exception {
+        ProcessBuilder pb1 = new ProcessBuilder(cmd1Args);
+        ProcessBuilder pb2 = new ProcessBuilder(cmd2Args);
+        
+        pb1.directory(currentDir);
+        pb2.directory(currentDir);
+        
+        pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
+        pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
+        
+        pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+        pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
+        
+        Process p1 = pb1.start();
+        Process p2 = pb2.start();
+        
+        Thread streamLink = new Thread(() -> {
+            try (InputStream in = p1.getInputStream();
+                 OutputStream out = p2.getOutputStream()) {
+                byte[] buffer = new byte[4096];
+                int bytesRead;
+                while ((bytesRead = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, bytesRead);
+                    out.flush();
+                }
+            } catch (IOException e) {
+            }
+        });
+        
+        streamLink.start();
+        
+        p1.waitFor();
+        streamLink.join();
+        p2.waitFor();
     }
 
     private static void reapCompletedJobs(boolean printOutput) {
