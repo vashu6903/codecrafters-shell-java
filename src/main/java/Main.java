@@ -152,8 +152,23 @@ public class Main {
                 currentToken.append(c);
                 isEscaped = false;
                 hasContent = true;
-            } else if (c == '\\' && !inSingleQuotes && !inDoubleQuotes) {
-                isEscaped = true;
+            } else if (c == '\\' && !inSingleQuotes) {
+                if (inDoubleQuotes) {
+                    if (i + 1 < input.length()) {
+                        char nextChar = input.charAt(i + 1);
+                        if (nextChar == '"' || nextChar == '\\' || nextChar == '$' || nextChar == '`') {
+                            isEscaped = true;
+                        } else {
+                            currentToken.append(c);
+                            hasContent = true;
+                        }
+                    } else {
+                        currentToken.append(c);
+                        hasContent = true;
+                    }
+                } else {
+                    isEscaped = true;
+                }
             } else if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
                 hasContent = true;
@@ -168,6 +183,7 @@ public class Main {
                 }
             } else {
                 currentToken.append(c);
+                hasContent = true;
             }
         }
 
