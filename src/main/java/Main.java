@@ -9,6 +9,21 @@ import java.util.List;
 import java.util.Scanner;
 
 public class Main {
+    static class BackgroundJob {
+        int id;
+        Process process;
+        String commandStr;
+
+        BackgroundJob(int id, Process process, String commandStr) {
+            this.id = id;
+            this.process = process;
+            this.commandStr = commandStr;
+        }
+    }
+
+    private static List<BackgroundJob> activeJobs = new ArrayList<>();
+    private static int nextJobId = 1;
+
     public static void main(String[] args) throws Exception {
         Scanner sc = new Scanner(System.in);
         File currentDirFile = new File(System.getProperty("user.dir"));
@@ -197,6 +212,11 @@ public class Main {
                 }
 
                 if (command.equals("jobs")) {
+                    for (BackgroundJob job : activeJobs) {
+                        if (job.process.isAlive()) {
+                            System.out.println("[" + job.id + "]+  Running                 " + job.commandStr + " &");
+                        }
+                    }
                     resetStreams(originalOut, originalErr, fileOut, fileErr);
                     continue;
                 }
@@ -251,7 +271,17 @@ public class Main {
 
                     Process process = pb.start();
                     if (runInBackground) {
-                        System.out.println("[1] " + process.pid());
+                        int jobId = nextJobId++;
+                        System.out.println("[" + jobId + "] " + process.pid());
+                        
+                        StringBuilder fullCmdString = new StringBuilder();
+                        for (int i = 0; i < argsList.size(); i++) {
+                            fullCmdString.append(argsList.get(i));
+                            if (i < argsList.size() - 1) {
+                                fullCmdString.append(" ");
+                            }
+                        }
+                        activeJobs.add(new BackgroundJob(jobId, process, fullCmdString.toString()));
                     } else {
                         process.waitFor();
                     }
