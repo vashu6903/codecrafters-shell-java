@@ -122,7 +122,7 @@ public class Main {
                     }
                     String arg = argsList.get(1);
                     
-                    if (arg.equals("echo") || arg.equals("exit") || arg.equals("type") || arg.equals("pwd") || arg.equals("cd")) {
+                    if (arg.equals("echo") || arg.equals("exit") || arg.equals("type") || arg.equals("pwd") || arg.equals("cd") || arg.equals("jobs")) {
                         System.out.println(arg + " is a shell builtin");
                     } else {
                         String pathEnv = System.getenv("PATH");
@@ -176,6 +176,11 @@ public class Main {
                     } else {
                         System.err.println("cd: " + targetPath + ": No such file or directory");
                     }
+                    resetStreams(originalOut, originalErr, fileOut, fileErr);
+                    continue;
+                }
+
+                if (command.equals("jobs")) {
                     resetStreams(originalOut, originalErr, fileOut, fileErr);
                     continue;
                 }
