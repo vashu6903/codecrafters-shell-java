@@ -10,9 +10,15 @@ public class Main {
             if (scanner.hasNextLine()) {
                 String input = scanner.nextLine().trim();
 
-                if (!input.isEmpty()) {
-                    System.out.println(input + ": command not found");
+                if (input.isEmpty()) {
+                    continue;
                 }
+
+                if (input.equals("exit 0") || input.equals("exit")) {
+                    break;
+                }
+
+                System.out.println(input + ": command not found");
             } else {
                 break;
             }
