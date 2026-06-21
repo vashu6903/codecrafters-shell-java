@@ -174,31 +174,19 @@ public class Main {
                 }
 
                 if (command.equals("jobs")) {
-                    int aliveCount = 0;
-                    for (BackgroundJob job : activeJobs) {
-                        if (job.process.isAlive()) {
-                            aliveCount++;
-                        }
-                    }
-                    int currentAliveIndex = 0;
-                    for (int i = 0; i < activeJobs.size(); i++) {
+                    int total = activeJobs.size();
+                    for (int i = 0; i < total; i++) {
                         BackgroundJob job = activeJobs.get(i);
+                        String marker = " ";
+                        if (i == total - 1) {
+                            marker = "+";
+                        } else if (i == total - 2) {
+                            marker = "-";
+                        }
+
                         if (job.process.isAlive()) {
-                            currentAliveIndex++;
-                            String marker = " ";
-                            if (currentAliveIndex == aliveCount) {
-                                marker = "+";
-                            } else if (currentAliveIndex == aliveCount - 1) {
-                                marker = "-";
-                            }
                             System.out.println("[" + job.id + "]" + marker + "  Running                 " + job.commandStr + " &");
                         } else {
-                            String marker = " ";
-                            if (i == activeJobs.size() - 1) {
-                                marker = "+";
-                            } else if (i == activeJobs.size() - 2) {
-                                marker = "-";
-                            }
                             System.out.println("[" + job.id + "]" + marker + "  Done                    " + job.commandStr);
                         }
                     }
@@ -414,10 +402,11 @@ public class Main {
                     Process p1 = pb1.start();
                     
                     try (InputStream in = p1.getInputStream()) {
-                        byte[] buffer = new byte[4096];
+                        byte[] buffer = new byte[1024];
                         int read;
                         while ((read = in.read(buffer)) != -1) {
                             pipedOut.write(buffer, 0, read);
+                            pipedOut.flush();
                         }
                     }
                     p1.waitFor();
@@ -444,10 +433,11 @@ public class Main {
                     Process p2 = pb2.start();
                     
                     try (OutputStream out = p2.getOutputStream()) {
-                        byte[] buffer = new byte[4096];
+                        byte[] buffer = new byte[1024];
                         int read;
                         while ((read = pipedIn.read(buffer)) != -1) {
                             out.write(buffer, 0, read);
+                            out.flush();
                         }
                     }
                     p2.waitFor();
