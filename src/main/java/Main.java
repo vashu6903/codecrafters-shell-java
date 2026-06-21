@@ -62,22 +62,22 @@ public class Main {
                 String command = commands[0];
 
                 String pathEnv = System.getenv("PATH");
-                String executablePath = null;
+                boolean foundExecutable = false;
 
                 if (pathEnv != null) {
                     String[] directories = pathEnv.split(File.pathSeparator);
                     for (String dir : directories) {
                         Path fullPath = Paths.get(dir, command);
                         if (Files.exists(fullPath) && Files.isExecutable(fullPath)) {
-                            executablePath = fullPath.toString();
+                            foundExecutable = true;
                             break;
                         }
                     }
                 }
 
-                if (executablePath != null) {
+                if (foundExecutable) {
                     List<String> commandList = new ArrayList<>();
-                    commandList.add(executablePath);
+                    commandList.add(command);
                     for (int i = 1; i < commands.length; i++) {
                         commandList.add(commands[i]);
                     }
