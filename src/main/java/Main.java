@@ -66,8 +66,15 @@ public class Main {
 
                 if (input.startsWith("cd ")) {
                     String targetPath = input.substring(3).trim();
-                    File targetDir = new File(targetPath);
-                    if (targetDir.isAbsolute() && targetDir.exists() && targetDir.isDirectory()) {
+                    File targetDir;
+
+                    if (Paths.get(targetPath).isAbsolute()) {
+                        targetDir = new File(targetPath);
+                    } else {
+                        targetDir = new File(currentDirFile, targetPath);
+                    }
+
+                    if (targetDir.exists() && targetDir.isDirectory()) {
                         currentDirFile = targetDir.getCanonicalFile();
                     } else {
                         System.out.println("cd: " + targetPath + ": No such file or directory");
